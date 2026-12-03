@@ -1,16 +1,15 @@
 # Codemagic CI – builds the Android APK in the cloud (no Flutter needed on your PC)
-# Docs: https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/
 workflows:
   android-apk:
     name: Android APK
     max_build_duration: 45
-    instance_type: mac_mini_m2          # included in the free plan
+    instance_type: mac_mini_m2
     environment:
       flutter: stable
       java: 17
     triggering:
       events:
-        - push                         # every git push builds a new APK
+        - push
       branch_patterns:
         - pattern: main
     scripts:
@@ -27,6 +26,8 @@ workflows:
           # Firebase push needs Android 7+ (minSdk 24)
           for f in android/app/build.gradle*; do perl -pi -e 's/flutter\.minSdkVersion/24/' "$f"; done
           grep -n "minSdk" android/app/build.gradle* || true
+          # Android lint crashes on the Firebase plugin (lint bug) - skip the release lint check
+          for f in android/build.gradle*; do printf '\nsubprojects {\n    tasks.matching { it.name.contains("lintVital") }.configureEach { enabled = false }\n}\n' >> "$f"; done
       - name: Get packages
         script: flutter pub get
       - name: Check code (errors stop the build here)
@@ -35,10 +36,3 @@ workflows:
         script: flutter build apk --release --build-number=$BUILD_NUMBER
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
-    publishing:
-      email:
-        recipients:
-          - your-email@example.com      # <-- put your email here to receive the APK link
-        notify:
-          success: true
-          failure: true
