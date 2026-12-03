@@ -1,0 +1,39 @@
+# Codemagic CI – builds the Android APK in the cloud (no Flutter needed on your PC)
+# Docs: https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/
+workflows:
+  android-apk:
+    name: Android APK
+    max_build_duration: 45
+    instance_type: mac_mini_m2          # included in the free plan
+    environment:
+      flutter: stable
+      java: 17
+    triggering:
+      events:
+        - push                         # every git push builds a new APK
+      branch_patterns:
+        - pattern: main
+    scripts:
+      - name: Create Android project files (keeps lib/, pubspec.yaml, AndroidManifest.xml)
+        script: |
+          set -e
+          rm -rf _keep && mkdir _keep
+          cp -r lib pubspec.yaml android/app/src/main/AndroidManifest.xml _keep/
+          flutter create --org com.restro --project-name restro_app --platforms android .
+          rm -rf lib && cp -r _keep/lib . && cp _keep/pubspec.yaml . && cp _keep/AndroidManifest.xml android/app/src/main/
+          rm -rf _keep
+      - name: Get packages
+        script: flutter pub get
+      - name: Check code (errors stop the build here)
+        script: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Build release APK
+        script: flutter build apk --release --build-number=$BUILD_NUMBER
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+    publishing:
+      email:
+        recipients:
+          - your-email@example.com      # <-- put your email here to receive the APK link
+        notify:
+          success: true
+          failure: true
