@@ -14,14 +14,19 @@ workflows:
       branch_patterns:
         - pattern: main
     scripts:
-      - name: Create Android project files (keeps lib/, pubspec.yaml, AndroidManifest.xml)
+      - name: Create Android project files (keeps lib/, pubspec.yaml and android/app/src/main)
         script: |
           set -e
           rm -rf _keep && mkdir _keep
-          cp -r lib pubspec.yaml android/app/src/main/AndroidManifest.xml _keep/
+          cp -r lib pubspec.yaml _keep/
+          cp -r android/app/src/main _keep/main
           flutter create --org com.restro --project-name restro_app --platforms android .
-          rm -rf lib && cp -r _keep/lib . && cp _keep/pubspec.yaml . && cp _keep/AndroidManifest.xml android/app/src/main/
+          rm -rf lib && cp -r _keep/lib . && cp _keep/pubspec.yaml .
+          cp -r _keep/main/. android/app/src/main/
           rm -rf _keep
+          # Firebase push needs Android 7+ (minSdk 24)
+          for f in android/app/build.gradle*; do perl -pi -e 's/flutter\.minSdkVersion/24/' "$f"; done
+          grep -n "minSdk" android/app/build.gradle* || true
       - name: Get packages
         script: flutter pub get
       - name: Check code (errors stop the build here)

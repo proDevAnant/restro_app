@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../state.dart';
 import '../../util.dart';
+import '../../widgets/home_widgets.dart';
 import 'cart.dart';
 import 'home.dart';
 import 'menu.dart';
@@ -59,16 +60,16 @@ class CustomerShell extends StatelessWidget {
           ),
         ),
       ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: s.tab,
-        onDestinationSelected: (i) => s.goTab(i),
-        backgroundColor: Colors.white,
-        indicatorColor: fade(cs.primary, .15),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.restaurant_menu_outlined), selectedIcon: Icon(Icons.restaurant_menu), label: 'Menu'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Orders'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+      bottomNavigationBar: FancyBottomBar(
+        index: s.tab,
+        onTap: (i) => s.goTab(i),
+        badgeIndex: 1,
+        badge: s.cartCount,
+        items: const [
+          (Icons.home_outlined, Icons.home_rounded, 'Home'),
+          (Icons.restaurant_menu_outlined, Icons.restaurant_menu, 'Menu'),
+          (Icons.receipt_long_outlined, Icons.receipt_long, 'Orders'),
+          (Icons.person_outline, Icons.person, 'Profile'),
         ],
       ),
     );

@@ -27,8 +27,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     final s = context.read<AppState>();
-    final mobile = _mobile.text.replaceAll(RegExp(r'\D'), '');
-    if (mobile.length < 10) { toast(context, 'Enter your 10-digit mobile number', error: true); return; }
+    final raw = _mobile.text.trim();
+    final isEmail = !_register && raw.contains('@');
+    final mobile = isEmail ? raw : raw.replaceAll(RegExp(r'\D'), '');
+    if (!isEmail && mobile.length < 10) { toast(context, 'Enter your 10-digit mobile number', error: true); return; }
     if (_pass.text.length < 6) { toast(context, 'Password must be at least 6 characters', error: true); return; }
     if (_register && _name.text.trim().isEmpty) { toast(context, 'Enter your name', error: true); return; }
     setState(() => _busy = true);
@@ -92,14 +94,19 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text(_register ? 'Create account' : 'Login', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 4),
-                    Text(_register ? 'Order in seconds & track live' : 'Customers and delivery partners login here',
+                    Text(_register ? 'Order in seconds & track live' : 'Customers, delivery partners & restaurant owner login here',
                         style: const TextStyle(color: Colors.black54)),
                     const SizedBox(height: 18),
                     if (_register) ...[
                       TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: field('Your name', icon: Icons.person_outline)),
                       const SizedBox(height: 12),
                     ],
-                    TextField(controller: _mobile, keyboardType: TextInputType.phone, maxLength: 13, decoration: field('Mobile number', icon: Icons.phone_iphone).copyWith(counterText: '')),
+                    TextField(
+                      controller: _mobile,
+                      keyboardType: _register ? TextInputType.phone : TextInputType.emailAddress,
+                      maxLength: _register ? 13 : 150,
+                      decoration: field(_register ? 'Mobile number' : 'Mobile number (owner: mobile or email)', icon: Icons.phone_iphone).copyWith(counterText: ''),
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _pass,

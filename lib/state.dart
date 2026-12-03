@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'alarm.dart';
 import 'api.dart';
 import 'models.dart';
+import 'push.dart';
 
 enum Phase { loading, error, loggedOut, ready }
 
@@ -21,14 +23,25 @@ class AppState extends ChangeNotifier {
   Map<String, dynamic>? user;
   final List<CartLine> cart = [];
 
-  /// Customer bottom-nav tab + category to show on the Menu tab
+  /// Customer bottom-nav tab + category / quick filter to show on the Menu tab
   int tab = 0;
   int? menuCategory;
+  String menuFilter = ''; // '', 'offers', 'bestseller', 'special', 'under149'
+  bool focusSearch = false;
+
+  /// Global VEG switch + favourite dishes (saved on the phone)
+  bool vegOnly = false;
+  final Set<int> favs = {};
 
   SharedPreferences? _prefs;
 
   String get role => (user?['role'] ?? '').toString();
   bool get isRider => role == 'rider';
+  bool get isOwner => role == 'owner';
+
+  /// Push notification bookkeeping
+  int pushTick = 0;
+  Map<String, dynamic>? pendingOpen;
   String get name => (restaurant['name'] ?? '').toString();
   bool get isOpen => restaurant['open'] == true;
   int get cartCount => cart.fold(0, (s, l) => s + l.qty);
@@ -42,9 +55,21 @@ class AppState extends ChangeNotifier {
       _prefs ??= await SharedPreferences.getInstance();
       api.token = _prefs!.getString('token');
       api.lang = _prefs!.getString('lang') ?? 'en';
+      vegOnly = _prefs!.getBool('veg') ?? false;
+      favs
+        ..clear()
+        ..addAll((_prefs!.getStringList('favs') ?? const <String>[]).map(int.tryParse).whereType<int>());
       api.onAuthExpired = _expired;
       await loadConfig();
       await loadMenu();
+      PushService.onForeground = _onPush;
+      PushService.onOpen = (data) {
+        pendingOpen = data;
+        notifyListeners();
+      };
+      await PushService.init();
+      final initial = PushService.takeInitial();
+      if (initial != null) pendingOpen = initial;
       if (api.token != null) {
         try {
           final r = await api.get('me');
@@ -59,6 +84,7 @@ class AppState extends ChangeNotifier {
       }
       _restoreCart();
       phase = user == null ? Phase.loggedOut : Phase.ready;
+      if (user != null) PushService.register();
     } on ApiException catch (e) {
       error = e.message;
       phase = Phase.error;
@@ -112,6 +138,16 @@ class AppState extends ChangeNotifier {
     tab = 0;
     phase = Phase.ready;
     notifyListeners();
+    PushService.register();
+  }
+
+  /// Push received while the app is open
+  void Function(String title, String body)? showBanner;
+  void _onPush(String title, String body, Map<String, dynamic> data) {
+    pushTick++;
+    if (isOwner && data['role'] == 'staff') OrderAlarm.start();
+    showBanner?.call(title, body);
+    notifyListeners();
   }
 
   Future<void> refreshMe() async {
@@ -126,8 +162,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await OrderAlarm.stop();
     try {
-      await api.post('auth/logout');
+      await api.post('auth/logout', {'push_token': PushService.token ?? ''});
     } catch (_) {}
     await _clearLogin();
     phase = Phase.loggedOut;
@@ -228,9 +265,34 @@ class AppState extends ChangeNotifier {
     return added;
   }
 
-  void goTab(int t, {int? category}) {
+  void goTab(int t, {int? category, String filter = '', bool search = false}) {
     tab = t;
     menuCategory = category;
+    menuFilter = filter;
+    focusSearch = search;
     notifyListeners();
+  }
+
+  void toggleVeg() {
+    vegOnly = !vegOnly;
+    _prefs?.setBool('veg', vegOnly);
+    notifyListeners();
+  }
+
+  void toggleFav(int id) {
+    if (!favs.remove(id)) favs.add(id);
+    _prefs?.setStringList('favs', favs.map((e) => '$e').toList());
+    notifyListeners();
+  }
+
+  /// Items after the global VEG switch
+  List<FoodItem> get visibleItems => vegOnly ? items.where((i) => i.veg).toList() : items;
+
+  /// Photo to show for a category (first dish with a photo)
+  String? categoryImage(int categoryId) => items.where((i) => i.categoryId == categoryId && (i.image ?? '').isNotEmpty).firstOrNull?.image;
+
+  String get deliverySubtitle {
+    final t = (restaurant['timing'] ?? '').toString();
+    return isOpen ? 'Open now · $t' : 'Closed now · opens ${restaurant['opening_time'] ?? ''}';
   }
 }

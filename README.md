@@ -65,3 +65,22 @@ For the Play Store, use `flutter build appbundle` (needs a signing key; see http
 - Updates arrive while the app is open (refresh every 10–15 seconds). Push notifications while the app is closed need Firebase and can be added later.
 - Payments in the app: Cash and UPI (the customer pays with any UPI app and sends the UTR). Card/Razorpay works on the website.
 - Maps use free OpenStreetMap tiles. For very heavy use, switch to a paid tile provider later.
+
+## Push notifications (Firebase) – app band ho tab bhi alert
+
+1. https://console.firebase.google.com → **Add project** (Analytics off) → project bana lo.
+2. Project me **Android app add karo** → package name: `com.restro.restro_app` → Register → `google-services.json` download karo.
+3. Us file me se 4 values `lib/config.dart` me bharo:
+   - `firebaseApiKey`    = `"current_key"`
+   - `firebaseAppId`     = `"mobilesdk_app_id"`
+   - `firebaseSenderId`  = `"project_number"`
+   - `firebaseProjectId` = `"project_id"`
+4. Firebase → ⚙️ Project settings → **Service accounts** → **Generate new private key** → JSON file download hogi.
+   Isko rename karke `firebase-service-account.json` banao aur Hostinger File Manager me
+   `public_html/config/` me upload karo. (Ye secret file hai – chat/GitHub par kabhi mat daalna.)
+5. Website admin → Settings me "Push notifications: Active" dikhega.
+6. `update_github.bat` chalao → Codemagic naya APK bana dega.
+
+## Owner login (same app)
+Login screen par owner ka mobile number **ya** email + website admin wala password daalo.
+Naya order aate hi lagataar alarm bajega jab tak Accept / Reject na ho.
